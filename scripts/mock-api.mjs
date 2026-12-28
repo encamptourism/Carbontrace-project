@@ -68,7 +68,7 @@ const server = http.createServer(async (req, res) => {
   if (at === "POST /project-onboarding/projects") {
     const missing = ["projectName", "projectGroup", "projectType", "fromYear", "toYear", "location", "description"].filter((k) => !body[k]);
     if (missing.length) return send(400, { success: false, message: `Missing ${missing.join(", ")}` });
-    const p = make(body.projectName, body.projectType, body.location, body.fromYear, body.toYear, body.description, { projectGroup: groups.find((g) => g._id === body.projectGroup) });
+    const p = make(body.projectName, body.projectType, body.location, body.fromYear, body.toYear, body.description, { mapUrl: body.mapUrl, projectGroup: groups.find((g) => g._id === body.projectGroup) });
     projects.unshift(p);
     return send(201, { success: true, data: { ...p, projectGroup: body.projectGroup } });
   }

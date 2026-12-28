@@ -31,6 +31,7 @@ export const canEdit = (p) => isRejected(p) || stepOf(p) === 1;
 export const idOf = (p) => p._id || p.id; // the public list sends `id`, everything else `_id`
 export const webUrl = (url) => (/^https?:\/\//.test(url || "") ? url : ""); // local-disk uploads have no address a browser can open
 export const DOC_TYPES = ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg", VIDEO_TYPES = ".mp4,.mov,.wmv,.avi,.flv";
+export const PHOTO = "Site photo", PHOTO_TYPES = ".png,.jpg,.jpeg"; // photos are stored as documents of this type
 export const FIRST_YEAR = 2014; // the backend won't clear a project that starts earlier
 export const statusLabel = (s) =>
   STEPS.find(([k]) => k === s)?.[1] || (s || "Submitted").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());

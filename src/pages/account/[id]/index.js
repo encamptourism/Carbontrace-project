@@ -3,7 +3,7 @@ import { useRouter } from "next/router";
 import { useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { Banner, Facts, Field, Note, Private, Problem, Progress, Title } from "@/components/ui";
-import { canEdit, DOC_MB, DOC_TYPES, MAX_DOCS, tooBig, VIDEO_MB, VIDEO_TYPES, webUrl } from "@/lib/projects";
+import { canEdit, DOC_MB, DOC_TYPES, MAX_DOCS, PHOTO, tooBig, VIDEO_MB, VIDEO_TYPES, webUrl } from "@/lib/projects";
 
 function Upload({ path, limit, button, done, onDone, children }) {
   const [state, setState] = useState({});
@@ -32,7 +32,7 @@ function Upload({ path, limit, button, done, onDone, children }) {
 
 function Detail() {
   const router = useRouter();
-  const { id, added } = router.query;
+  const { id, added, failed: notUploaded } = router.query;
   const { data, error, reload } = useApi(id ? `/project-onboarding/projects/${encodeURIComponent(id)}` : null);
   const [failed, setFailed] = useState("");
   const [last, setLast] = useState(null); // keep the page up while it refreshes after an upload
@@ -53,7 +53,8 @@ function Detail() {
       <Title>{p.projectName}</Title>
       <Banner p={p} />
       <div className="wrap pad">
-        {added && <Note tone="good" title="Submitted for review"><p>Add your documents below so the reviewer has everything.</p></Note>}
+        {added && <Note tone="good" title="Submitted for review"><p>{docs.length ? "You can add more files below." : "Add your documents below so the reviewer has everything."}</p></Note>}
+        {+notUploaded > 0 && <Note tone="bad" title={`${+notUploaded} ${+notUploaded === 1 ? "file" : "files"} didn't upload`}><p>The project is saved. Check what&apos;s listed below and add the missing ones again.</p></Note>}
         <Progress p={p} />
         {p.status === "under_review" && <Note title="Under review"><p>CarbonTrace is checking your details and documents.</p></Note>}
         {p.reviewNotes && <Note title="From the reviewer"><p>{p.reviewNotes}</p></Note>}
@@ -62,14 +63,14 @@ function Detail() {
           <div>
             <section className="prose"><h2>About this project</h2><p>{p.description}</p></section>
             <section>
-              <h2>Documents</h2>
+              <h2>Documents and photos</h2>
               {docs.length > 0 && <ul className="docs">{docs.map((d, i) => (
                 <li key={d._id || i}>{webUrl(d.url) ? <a href={d.url} target="_blank" rel="noopener noreferrer">{d.originalName || "Document"}</a> : <span>{d.originalName || "Document"}</span>}<span>{d.documentType}{open && <> <button type="button" className="plain" onClick={() => remove(`/documents/${d._id}`, `Remove ${d.originalName || "this document"}?`, reload)}>Remove<span className="sr"> {d.originalName}</span></button></>}</span></li>
               ))}</ul>}
               {docs.length >= MAX_DOCS ? <p>You&apos;ve reached the limit of {MAX_DOCS} documents.</p> : (
                 <Upload path={`/project-onboarding/projects/${id}/documents`} limit={DOC_MB} button="Upload document" done="Document uploaded." onDone={reload}>
                   <Field label="What is it?" name="documentType" as="select" required>
-                    {["Project design document", "Monitoring report", "Land or ownership proof", "Permit or licence", "Other"].map((t) => <option key={t}>{t}</option>)}
+                    {["Project design document", "Monitoring report", "Land or ownership proof", "Permit or licence", PHOTO, "Other"].map((t) => <option key={t}>{t}</option>)}
                   </Field>
                   <Field label="File" name="file" type="file" accept={DOC_TYPES} hint={`PDF, Word, Excel, PNG or JPG, up to ${DOC_MB} MB.`} required />
                 </Upload>

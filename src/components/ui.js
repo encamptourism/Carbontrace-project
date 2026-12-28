@@ -4,7 +4,7 @@ import { useRouter } from "next/router";
 import { useEffect, useId } from "react";
 import { useUser } from "@/lib/api";
 import Terrain from "@/components/Terrain";
-import { idOf, isRejected, landOf, statusLabel, stepOf, STEPS, years } from "@/lib/projects";
+import { idOf, isRejected, landOf, statusLabel, stepOf, STEPS, webUrl, years } from "@/lib/projects";
 
 export const Title = ({ children }) => <Head><title>{`${children} | CarbonTrace`}</title></Head>;
 
@@ -56,7 +56,7 @@ export function Field({ label, hint, as: Tag = "input", children, ...props }) {
 }
 
 export function Facts({ p }) {
-  const rows = [["Project ID", p.projectCode], ["Type", p.projectType], ["Program", p.programType], ["Group", p.projectGroup?.name], ["Location", p.location], ["Period", years(p)],
+  const rows = [["Project ID", p.projectCode], ["Type", p.projectType], ["Program", p.programType], ["Group", p.projectGroup?.name], ["Location", p.location], ["Map", webUrl(p.mapUrl) && <a href={p.mapUrl} target="_blank" rel="noopener noreferrer">Open the map</a>], ["Period", years(p)],
     ["Verifier", p.verifier?.organization || p.verifier?.name], ["Credits issued", p.issuance?.netIssuedUnits > 0 && p.issuance.netIssuedUnits.toLocaleString("en-IN")]];
   return <dl className="facts">{rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 }
