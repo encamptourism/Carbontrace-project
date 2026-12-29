@@ -5,11 +5,11 @@ const TYPES = [
 // Low ground to high. The first colour is always dark enough for white text.
 const LAND = {
   forest: ["#0c3b2e", "#1b5e3f", "#3c8a4e", "#7fb95a", "#cfe08a"],
-  solar: ["#7d3209", "#bf5a14", "#ec9620", "#f8c43c", "#ffe998"],
+  solar: ["#43203f", "#8c3148", "#d9623a", "#f4a437", "#ffe08c"],
   wind: ["#1b3c6b", "#386ba3", "#6da1ce", "#a9cee6", "#e9f4fb"],
-  water: ["#053b47", "#0b6373", "#1f95a0", "#74c7c4", "#d3f0e6"],
-  bio: ["#421f18", "#7a3520", "#b5562c", "#d98e4a", "#f0cf94"],
-  land: ["#3b3a24", "#66653a", "#96924e", "#c9bc70", "#efe6b4"],
+  water: ["#073a52", "#0b6580", "#2394a6", "#77c6c6", "#d5f0e8"],
+  bio: ["#2f3212", "#5b5c1d", "#94892b", "#cdb64c", "#f1e3a0"],
+  land: ["#26363d", "#456068", "#7a9391", "#b3c1b3", "#e6e9d8"],
 };
 export const landOf = (type) => LAND[TYPES.find(([re]) => re.test(type || ""))?.[1] || "land"];
 export const WORLD = ["#06303a", "#0b5560", "#1b7a5a", "#4a9c50", "#9cc353", "#e6cf55", "#ee9a35"];
@@ -38,44 +38,65 @@ export const normalizeStages = (apiStages) => {
     color: s.color || "",
     requirements: s.requirements || {},
     allowedRoles: s.allowedRoles || [],
+    customFields: s.customFields || [],
   }));
 };
 
-export const stageKeyOf = (p) => String(p?.currentStage || p?.status || "draft").toLowerCase();
+// Statuses from the older 6-step approval, all part of Processing now.
+const OLD = new Set(["under_review", "approved_for_verification", "verifier_assigned", "under_audit", "vr_vs_submitted"]);
+const currentKey = (s) => { const key = String(s || "draft").toLowerCase(); return OLD.has(key) ? "processing" : key; };
+export const stageKeyOf = (p) => currentKey(p?.currentStage || p?.status);
 
 export const stepOf = (p, stages) => {
   const list = Array.isArray(stages) && stages.length ? stages : normalizeStages();
   const key = stageKeyOf(p);
   const idx = list.findIndex((s) => s.key === key);
-  return idx >= 0 ? idx + 1 : 1;
+  return idx + 1; // 0 when this stage isn't in the list
 };
 
 export const isRejected = (p) => p?.status === "rejected" || stageKeyOf(p) === "rejected";
 export const isInactive = (p) => stageKeyOf(p) === "inactive";
 
-const EDITABLE_STAGES = new Set(["draft", "submitted", "document_pending", "payment_pending", "rejected"]);
-export const canEdit = (p) => EDITABLE_STAGES.has(stageKeyOf(p));
+// Owners work on a project through the intake stages, and in any stage an admin has added and opened to owners.
+const INTAKE = ["draft", "submitted", "document_pending", "payment_pending", "rejected"];
+export const ownerMayEnter = (stage) => Boolean(stage?.allowedRoles?.some((r) => r === "owner" || r === "client"));
+export const canEdit = (p, stages) => {
+  const key = stageKeyOf(p);
+  return INTAKE.includes(key) || (!STEPS.some(([k]) => k === key) && ownerMayEnter(stages?.find((s) => s.key === key)));
+};
+
+// The server lets owners change the details only in these stages, and delete only a draft.
+export const canEditDetails = (p) => ["draft", "submitted", "document_pending"].includes(stageKeyOf(p));
+export const canDelete = (p) => stageKeyOf(p) === "draft";
 
 export const idOf = (p) => p?._id || p?.id;
 export const webUrl = (url) => (/^https?:\/\//.test(url || "") ? url : "");
+export const fileUrl = (url) => webUrl(url) || (/^\/uploads\//.test(url || "") ? url : "");
 export const videosOf = (p) => {
   if (Array.isArray(p?.videos) && p.videos.length > 0) return p.videos;
   if (p?.video?.url) return [{ _id: "", title: p.video.originalName || "Site video", ...p.video }];
   return [];
 };
 
+export const DOC_KINDS = ["Project design document", "Monitoring report", "Land or ownership proof", "Permit or licence"];
 export const DOC_TYPES = ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg";
 export const PHOTO = "Site photo", PHOTO_TYPES = ".png,.jpg,.jpeg";
 export const VIDEO_TYPES = ".mp4,.mov,.wmv,.avi,.flv,video/*";
 export const FIRST_YEAR = 2014;
 
 export const statusLabel = (s, stages) => {
-  const key = String(s || "draft").toLowerCase();
+  const key = currentKey(s);
   const match = Array.isArray(stages) ? stages.find((st) => st.key === key) : null;
   if (match?.name) return match.name;
   const fallback = STEPS.find(([k]) => k === key)?.[1];
   return fallback || key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 };
+
+export const money = (amount, currency = "INR") => {
+  try { return new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(amount || 0); }
+  catch { return `${currency} ${amount || 0}`; }
+};
+export const PAYMENT = { pending: "Not sent yet", submitted: "Sent, being checked", verified: "Confirmed", rejected: "Not accepted" };
 
 export const years = (p) => [p?.fromYear, p?.toYear].filter(Boolean).join(" to ");
 export const DOC_MB = 10, VIDEO_MB = 100, MAX_DOCS = 20, MAX_VIDEOS = 10;

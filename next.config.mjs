@@ -8,6 +8,7 @@ const nextConfig = {
     const api = process.env.API_URL || "https://staging.carbontrace.in";
     return [
       { source: "/api/v1/:path*", destination: `${api}/api/v1/:path*` },
+      { source: "/uploads/:path*", destination: `${api}/uploads/:path*` }, // files the backend keeps on its own disk
     ];
   },
 };

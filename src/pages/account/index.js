@@ -13,7 +13,7 @@ function Mine() {
       <Title>My projects</Title>
       <h1>My projects</h1>
       {error ? <Problem error={error} retry={reload} /> : !data ? <PlotsLoading /> : rows.length === 0 ? (
-        <Note title="Nothing registered yet"><p>Add a project and follow every stage from Draft to Active here.</p><Link href="/account/new" className="btn primary">Add a project</Link></Note>
+        <Note title="Nothing registered yet"><p>Add a project and follow it from draft to active here.</p><Link href="/account/new" className="btn primary">Add a project</Link></Note>
       ) : <Plots>{rows.map((p) => <ProjectCard key={p._id} p={p} href={`/account/${p._id}`} showStatus stages={stages} />)}</Plots>}
     </div>
   );

@@ -4,7 +4,7 @@ import { useRouter } from "next/router";
 import { useEffect, useId } from "react";
 import { useUser } from "@/lib/api";
 import Terrain from "@/components/Terrain";
-import { idOf, isRejected, landOf, normalizeStages, stageKeyOf, statusLabel, stepOf, webUrl, years } from "@/lib/projects";
+import { idOf, isInactive, isRejected, landOf, normalizeStages, PAYMENT, stageKeyOf, statusLabel, stepOf, webUrl, years } from "@/lib/projects";
 
 export const Title = ({ children }) => <Head><title>{`${children} | CarbonTrace`}</title></Head>;
 
@@ -17,6 +17,7 @@ export const Status = ({ value, stages }) => {
 export function ProjectCard({ p, href, showStatus, stages }) {
   const land = landOf(p.projectType);
   const stage = stageKeyOf(p);
+  const trail = normalizeStages(stages).filter((s) => s.key !== "inactive"), at = stepOf(p, trail);
   return (
     <Link href={href} className="plot" style={{ "--deep": land[0], "--high": land[4] }}>
       <Terrain seed={p.projectCode || idOf(p)} colors={land} low="bottom" scale={0.8} />
@@ -28,6 +29,7 @@ export function ProjectCard({ p, href, showStatus, stages }) {
           <div><dt>Runs</dt><dd>{years(p)}</dd></div>
           {!showStatus && <div><dt>Stage</dt><dd>{statusLabel(stage, stages)}</dd></div>}
         </dl>
+        {showStatus && at > 0 && <div className="trail" role="img" aria-label={`Step ${at} of ${trail.length}`}>{trail.map((s, i) => <i key={s.key} className={i < at ? "on" : ""} />)}</div>}
       </div>
     </Link>
   );
@@ -69,7 +71,7 @@ export function Facts({ p }) {
     ["Location", p.location],
     ["Map", webUrl(p.mapUrl) && <a href={p.mapUrl} target="_blank" rel="noopener noreferrer">Open the map</a>],
     ["Period", years(p)],
-    ["Payment", p.payment?.status ? p.payment.status.toUpperCase() : ""],
+    ["Payment", PAYMENT[p.payment?.status]],
     ["Verifier", p.verifier?.organization || p.verifier?.name],
     ["Credits issued", p.issuance?.netIssuedUnits > 0 && p.issuance.netIssuedUnits.toLocaleString("en-IN")],
   ];
@@ -100,7 +102,8 @@ const buildRidge = (X, Y, last) => Y.slice(0, last).reduce((d, y, i) => {
 }, "");
 
 export function Climb({ step, stages }) {
-  const list = normalizeStages(stages);
+  // Inactive isn't a place a project climbs to, so it's left off the hill.
+  const list = normalizeStages(stages).filter((s) => s.key !== "inactive");
   const count = list.length;
   const { X, Y } = buildCoords(count);
   const at = step ? Math.min(count, Math.max(1, step)) : count;
@@ -114,7 +117,7 @@ export function Climb({ step, stages }) {
         </svg>
         {Y.map((y, i) => <i key={list[i].key} className={i + 1 < at || !step ? "done" : i + 1 === at ? "now" : ""} style={{ left: `${X[i]}%`, top: `${y}%` }} />)}
       </div>
-      <ol style={{ gridTemplateColumns: `repeat(${Math.min(count, 8)}, minmax(0, 1fr))` }}>
+      <ol style={{ "--steps": count }}>
         {list.map((s, i) => (
           <li key={s.key} className={!step ? "" : i + 1 < at ? "done" : i + 1 === at ? "now" : "ahead"} aria-current={step && i + 1 === at ? "step" : undefined}>
             <strong>{s.name}{step && i + 1 < at && <span className="sr"> (done)</span>}</strong>
@@ -129,7 +132,8 @@ export function Climb({ step, stages }) {
 export const Progress = ({ p, stages }) =>
   isRejected(p)
     ? <Note tone="bad" title="Not approved"><p>The review team turned this project down.</p></Note>
-    : <Climb step={stepOf(p, stages)} stages={stages} />;
+    : isInactive(p) ? <Note title="This project is inactive"><p>It has been paused or closed, so it isn&apos;t moving through the stages.</p></Note>
+    : stepOf(p, stages) > 0 && <Climb step={stepOf(p, stages)} stages={stages} />;
 
 // Signed-in pages: sends visitors to log in and brings them back afterwards.
 export function Private({ children }) {

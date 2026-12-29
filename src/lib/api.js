@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { ownerMayEnter } from "./projects";
 
 // `path` is relative to /api/v1. Auth is the backend's httpOnly session cookie, so no token is kept in JS.
 export async function api(path, { method = "GET", body, signal } = {}) {
@@ -21,6 +22,16 @@ export const login = async (email, password) => (await api("/frontend/auth/login
 
 // Not /frontend/auth/logout: that one refuses an expired session instead of clearing it.
 export const logout = () => api("/logout", { method: "POST" });
+
+// Moves a project to a stage. "Submitted" is only a doorway: the project goes straight on to the next
+// stage when the owner is allowed there, so nobody has to press a second button to start uploading.
+export async function moveStage(id, stage, stageData) {
+  const at = `/project-onboarding/projects/${id}`;
+  if (stage) await api(`${at}/stage`, { method: "PATCH", body: { stage, ...(stageData && { stageData }) } });
+  if (stage && stage !== "submitted") return;
+  const { nextStage, validation } = (await api(`${at}/stage-checklist`)).data;
+  if (validation?.ok && ownerMayEnter(nextStage)) await api(`${at}/stage`, { method: "PATCH", body: { stage: nextStage.key } });
+}
 
 // Pass null to skip the request.
 export function useApi(path) {
