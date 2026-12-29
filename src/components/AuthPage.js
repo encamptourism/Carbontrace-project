@@ -1,7 +1,8 @@
 import { useState } from "react";
+import Photo from "@/components/Photo";
 import { Title } from "@/components/ui";
 
-// Photo + one form. onSubmit gets the form values; return a string to show it as the success message.
+// A photo beside one form. onSubmit gets the form values; return a string to show it as the success message.
 export default function AuthPage({ title, intro, button, onSubmit, children, footer }) {
   const [state, setState] = useState({});
   async function submit(e) {
@@ -17,7 +18,7 @@ export default function AuthPage({ title, intro, button, onSubmit, children, foo
   return (
     <div className="auth">
       <Title>{title}</Title>
-      <div className="auth-photo" role="img" aria-label="Terraced hillside fields" />
+      <div className="auth-art"><Photo id="bridge" sizes="(max-width: 860px) 100vw, 55vw" priority /></div>
       <section>
         <h1>{title}</h1>
         {state.done ? <p className="lead" role="status">{state.done}</p> : (

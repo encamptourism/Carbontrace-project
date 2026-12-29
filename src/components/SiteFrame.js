@@ -3,8 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useState } from "react";
 import { logout, useUser } from "@/lib/api";
-import Terrain from "@/components/Terrain";
-import { WORLD } from "@/lib/projects";
+import Photo from "@/components/Photo";
 
 const Logo = (props) => <Link href="/" className="logo"><Image src="/brand/logo-white.png" alt="CarbonTrace" width={143} height={38} {...props} /></Link>;
 
@@ -60,29 +59,47 @@ export function Header() {
   );
 }
 
+// Pages where someone is already adding a project or logging in don't need asking again.
+const NO_ASK = ["/account/new", "/account/[id]/edit", "/login", "/signup", "/forgot-password", "/reset-password/[token]", "/activate/[token]"];
+
 export function Footer() {
   const { user } = useUser();
+  const { pathname } = useRouter();
   return (
     <footer className="foot">
-      <Terrain seed="foothills-3" colors={WORLD} low="left" scale={1.5} />
+      <div className="backdrop"><Photo id="brahmaputra" /></div>
       <div className="wrap">
-        <div className="foot-about">
-          <Logo />
-          <p>A public record of carbon projects: where each one is, who checked it and how far through review it has come.</p>
+        {!NO_ASK.includes(pathname) && (
+          <div className="foot-ask">
+            <h2>Put your project on the register</h2>
+            <Link href="/account/new" className="btn">Add a project</Link>
+          </div>
+        )}
+        <div className="foot-links">
+          <div className="foot-about">
+            <Logo />
+            <p>The public register of carbon projects checked by CarbonTrace.</p>
+          </div>
+          <nav aria-label="Registry">
+            <h3>Registry</h3>
+            <Link href="/#register">All projects</Link>
+            {user ? <Link href="/account">My projects</Link> : <><Link href="/login">Log in</Link><Link href="/signup">Create an account</Link></>}
+          </nav>
+          <nav aria-label="Your own footprint">
+            <h3>Your own footprint</h3>
+            <a href="https://www.carbontrace.in/travelcalculator">Travel calculator</a>
+            <a href="https://www.carbontrace.in/lifestylecalculator">Lifestyle calculator</a>
+          </nav>
+          <nav aria-label="About CarbonTrace">
+            <h3>About us</h3>
+            <a href="https://www.carbontrace.in">CarbonTrace website</a>
+            <a href="https://www.carbontrace.in/methodology">How we measure</a>
+          </nav>
         </div>
-        <nav aria-label="Registry">
-          <h2>Registry</h2>
-          <Link href="/">All projects</Link>
-          <Link href="/account/new">Add a project</Link>
-          {user ? <Link href="/account">My projects</Link> : <Link href="/signup">Create an account</Link>}
-        </nav>
-        <nav aria-label="CarbonTrace website">
-          <h2>Your own footprint</h2>
-          <a href="https://www.carbontrace.in/travelcalculator">Travel calculator</a>
-          <a href="https://www.carbontrace.in/lifestylecalculator">Lifestyle calculator</a>
-          <a href="https://www.carbontrace.in/methodology">How we measure</a>
-        </nav>
-        <p className="foot-by">CarbonTrace is made by <a href="https://encampadventures.com">Encamp Adventures</a>.</p>
+        <div className="foot-by">
+          <p>Made by <a href="https://encampadventures.com">Encamp Adventures</a></p>
+          <p>Evening on the Brahmaputra. <Link href="/photos">Photo credits</Link></p>
+        </div>
       </div>
     </footer>
   );

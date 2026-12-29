@@ -1,11 +1,12 @@
 import { useRouter } from "next/router";
 import { useState } from "react";
 import { api, moveStage, useApi } from "@/lib/api";
-import Terrain from "@/components/Terrain";
-import { Field, Problem, Title } from "@/components/ui";
-import { DOC_MB, DOC_TYPES, FIRST_YEAR, landOf, MAX_DOCS, MAX_VIDEOS, PHOTO, PHOTO_TYPES, tooBig, VIDEO_MB, VIDEO_TYPES, webUrl, years } from "@/lib/projects";
+import Photo from "@/components/Photo";
+import { photoFor } from "@/lib/photos";
+import { Banner, Field, Problem, Title } from "@/components/ui";
+import { DOC_MB, DOC_TYPES, FIRST_YEAR, KINDS, MAX_DOCS, MAX_VIDEOS, PHOTO, PHOTO_TYPES, tooBig, VIDEO_MB, VIDEO_TYPES, webUrl } from "@/lib/projects";
 
-const NEW = "__new";
+const NEW = "__new", OTHER = "Other";
 
 // Adds a project (as Draft or Submitted), or edits `project` when given one.
 export default function ProjectForm({ project }) {
@@ -13,18 +14,26 @@ export default function ProjectForm({ project }) {
   const groups = useApi("/project-onboarding/project-groups?limit=100");
   const { type } = router.query;
   const [v, setV] = useState(project ? { ...project, projectGroup: project.projectGroup?._id } : {});
-  const kind = v.projectType ?? type;
+  const kind = v.projectType ?? type ?? "";
+  const listed = KINDS.find((k) => k.toLowerCase() === kind.toLowerCase());
+  const [other, setOther] = useState(false);
+  const isOther = other || Boolean(kind && !listed);
   const [state, setState] = useState({});
   const [made, setMade] = useState(null);
   const list = [...(groups.data?.data || []), ...(made ? [made] : [])];
   const group = made && v.projectGroup === NEW ? made._id : v.projectGroup ?? (groups.data && !list.length ? NEW : "");
-  const set = (e) => e.target.type !== "file" && setV({ ...v, [e.target.name]: e.target.value });
+  function set({ target: t }) {
+    if (t.type === "file") return;
+    if (t.name === "kind") { setOther(t.value === OTHER); return setV({ ...v, projectType: t.value === OTHER ? "" : t.value }); }
+    setV({ ...v, [t.name]: t.value });
+  }
 
   async function submit(e) {
     e.preventDefault();
     const stage = e.nativeEvent.submitter?.value || "draft";
     const form = new FormData(e.currentTarget);
-    const { groupName, ...f } = Object.fromEntries([...form].filter(([, x]) => typeof x === "string").map(([k, x]) => [k, x.trim()]));
+    const { groupName, kind: picked, ...f } = Object.fromEntries([...form].filter(([, x]) => typeof x === "string").map(([k, x]) => [k, x.trim()]));
+    if (picked !== OTHER) f.projectType = picked;
     if (+f.toYear < +f.fromYear) return setState({ error: "The end year is before the start year." });
     if (f.mapUrl && !webUrl(f.mapUrl)) return setState({ error: "The map link should start with https://. Copy it from Share in Google Maps." });
 
@@ -75,83 +84,73 @@ export default function ProjectForm({ project }) {
     }
   }
 
-  if (groups.error) return <div className="wrap pad"><Problem error={groups.error} retry={groups.reload} /></div>;
+  if (groups.error) return <div className="wrap page"><Problem error={groups.error} retry={groups.reload} /></div>;
   const title = project ? "Edit project" : "Add a project";
+  const button = (value, label, busy, primary) => (
+    <button className={`btn${primary ? " primary" : ""}`} value={value} disabled={state.busy || !groups.data}>{state.busy && (state.stage === value || project) ? state.step || busy : label}</button>
+  );
   return (
-    <div className="wrap pad split form-split">
+    <>
       <Title>{title}</Title>
-      <form onSubmit={submit} onChange={set}>
+      <Banner photo={photoFor(kind)}><div>
         <h1>{title}</h1>
-        <p className="lead">
-          {project
-            ? "You can change these details until CarbonTrace starts processing the project."
-            : "Save it as a draft and come back later, or submit it now. You can add documents and videos here or after you submit."}
-        </p>
-        <fieldset className="group">
-        <legend>The project</legend>
-        <Field label="Project name" name="projectName" defaultValue={project?.projectName} maxLength={200} required />
-        <div className="pair">
-          <Field key={type} defaultValue={project?.projectType ?? type} label="Type" name="projectType" list="types" placeholder="Solar, Forestry, Water" required />
-          <Field label="Program" name="programType" defaultValue={project?.programType} placeholder="RoU" />
-        </div>
-        <datalist id="types">{["Solar", "Wind", "Hydro", "Water", "Forestry", "Biogas", "Biochar"].map((t) => <option key={t} value={t} />)}</datalist>
-        <Field label="Description" name="description" as="textarea" rows={5} defaultValue={project?.description} hint="What happens on site, who runs it, and how it cuts or stores carbon." required />
-        <Field label="Group" name="projectGroup" as="select" value={group} onChange={() => {}} hint="Groups keep related projects together, such as one developer's solar sites." required>
-          <option value="" disabled>{groups.data ? "Choose a group" : "Loading groups"}</option>
-          {list.map((g) => <option key={g._id} value={g._id}>{g.name}</option>)}
-          <option value={NEW}>Start a new group</option>
-        </Field>
-        {group === NEW && <Field label="New group name" name="groupName" maxLength={120} required />}
+        <p>{project ? "You can change these details until your documents are in." : "Save a draft whenever you like. Nothing is sent to CarbonTrace until you submit."}</p>
+      </div></Banner>
+    <div className="wrap page form-page">
+      <form onSubmit={submit} onChange={set}>
+        <fieldset className="panel">
+          <legend>What kind of project is it?</legend>
+          <div className="kinds">
+            {[...KINDS, OTHER].map((k) => (
+              <label key={k}>
+                <input type="radio" name="kind" value={k} defaultChecked={k === OTHER ? isOther : k === listed} required />
+                <Photo id={photoFor(k)} sizes="220px" /><span>{k}</span>
+              </label>
+            ))}
+          </div>
+          {isOther && <Field label="Which kind?" name="projectType" defaultValue={listed ? "" : kind} placeholder="Biochar, cookstoves, soil carbon" maxLength={80} required />}
         </fieldset>
-        <fieldset className="group">
-        <legend>Where and when</legend>
-        <Field label="Location" name="location" defaultValue={project?.location} placeholder="Village or district, state" required />
-        <Field label="Map location" name="mapUrl" type="url" inputMode="url" defaultValue={project?.mapUrl} maxLength={1000} placeholder="https://maps.app.goo.gl/" hint="In Google Maps, find the site, tap Share and paste the link." />
-        <div className="pair">
-          <Field label="From year" name="fromYear" type="number" inputMode="numeric" defaultValue={project?.fromYear} hint={`${FIRST_YEAR} or later.`} min={FIRST_YEAR} max="2100" required />
-          <Field label="To year" name="toYear" type="number" inputMode="numeric" defaultValue={project?.toYear} min={FIRST_YEAR} max="2100" required />
-        </div>
+
+        <fieldset className="panel">
+          <legend>About the project</legend>
+          <Field label="Project name" name="projectName" defaultValue={project?.projectName} maxLength={200} required />
+          <Field label="Description" name="description" as="textarea" rows={6} defaultValue={project?.description} hint="What happens on site, who runs it, and how it cuts or stores carbon." required />
+          <div className="pair">
+            <Field label="Group" name="projectGroup" as="select" value={group} onChange={() => {}} hint="Keeps related projects together." required>
+              <option value="" disabled>{groups.data ? "Choose a group" : "Loading groups"}</option>
+              {list.map((g) => <option key={g._id} value={g._id}>{g.name}</option>)}
+              <option value={NEW}>Start a new group</option>
+            </Field>
+            {group === NEW ? <Field label="New group name" name="groupName" maxLength={120} required /> : <span />}
+          </div>
+          <div className="pair"><Field label="Program" name="programType" defaultValue={project?.programType} hint="Leave empty for RoU, the usual one." /><span /></div>
         </fieldset>
+
+        <fieldset className="panel">
+          <legend>Where and when</legend>
+          <Field label="Location" name="location" defaultValue={project?.location} placeholder="Village or district, state" required />
+          <Field label="Google Maps link" name="mapUrl" type="url" inputMode="url" defaultValue={project?.mapUrl} maxLength={1000} hint="Find the site in Google Maps, tap Share and paste the link." />
+          <div className="pair">
+            <Field label="First year" name="fromYear" type="number" inputMode="numeric" defaultValue={project?.fromYear} hint={`${FIRST_YEAR} or later.`} min={FIRST_YEAR} max="2100" required />
+            <Field label="Last year" name="toYear" type="number" inputMode="numeric" defaultValue={project?.toYear} min={FIRST_YEAR} max="2100" required />
+          </div>
+        </fieldset>
+
         {!project && (
-          <fieldset className="group">
+          <fieldset className="panel">
             <legend>Files</legend>
+            <p className="panel-note">You can also add these after you submit.</p>
             <Field label="Documents" name="documents" type="file" accept={DOC_TYPES} multiple hint={`PDF, Word, Excel, PNG or JPG, up to ${DOC_MB} MB each.`} />
             <Field label="Site photos" name="photos" type="file" accept={PHOTO_TYPES} multiple hint={`PNG or JPG, up to ${DOC_MB} MB each.`} />
-            <Field label="Site videos" name="videos" type="file" accept={VIDEO_TYPES} multiple hint={`Select one or more videos, up to ${VIDEO_MB} MB each. MP4 or MOV works best.`} />
+            <Field label="Site videos" name="videos" type="file" accept={VIDEO_TYPES} multiple hint={`MP4 or MOV works best, up to ${VIDEO_MB} MB each.`} />
           </fieldset>
         )}
         {state.error && <p className="form-error" role="alert">{state.error}</p>}
         <div className="buttons">
-          {project ? (
-            <button className="btn primary" disabled={state.busy || !groups.data}>
-              {state.busy ? state.step || "Saving" : "Save changes"}
-            </button>
-          ) : (
-            <>
-              <button
-                type="submit"
-                className="btn"
-                disabled={state.busy || !groups.data}
-                value="draft"
-              >
-                {state.stage === "draft" && state.busy ? state.step || "Saving" : "Save as draft"}
-              </button>
-              <button
-                type="submit"
-                className="btn primary"
-                disabled={state.busy || !groups.data}
-                value="submitted"
-              >
-                {state.stage === "submitted" && state.busy ? state.step || "Submitting" : "Submit project"}
-              </button>
-            </>
-          )}
+          {project ? button(undefined, "Save changes", "Saving", true) : <>{button("submitted", "Submit project", "Submitting", true)}{button("draft", "Save as draft", "Saving")}</>}
         </div>
       </form>
-      <aside className="preview" aria-hidden>
-        <Terrain seed={v.projectName || "new"} colors={landOf(kind)} low="bottom" />
-        <div><strong>{v.projectName || "Your project"}</strong><span>{v.location || "Where it is"}</span><span>{years(v)}</span></div>
-      </aside>
     </div>
+    </>
   );
 }

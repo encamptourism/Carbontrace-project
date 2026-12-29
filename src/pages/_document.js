@@ -6,7 +6,7 @@ export default function Document() {
       <Head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
-        <meta name="theme-color" content="#06303a" />
+        <meta name="theme-color" content="#0b4333" />
       </Head>
       <body><Main /><NextScript /></body>
     </Html>
