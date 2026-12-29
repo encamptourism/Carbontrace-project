@@ -14,28 +14,69 @@ const LAND = {
 export const landOf = (type) => LAND[TYPES.find(([re]) => re.test(type || ""))?.[1] || "land"];
 export const WORLD = ["#06303a", "#0b5560", "#1b7a5a", "#4a9c50", "#9cc353", "#e6cf55", "#ee9a35"];
 
-// The backend's six approval steps, in order (STEP_STATUS_MAP in its approvalController).
+// Fallback 8 default stages matching backend stageService.DEFAULT_STAGES.
+// Live pages prefer stages loaded from /api/v1/project-onboarding/stages so admin-inserted stages appear automatically.
 export const STEPS = [
-  ["submitted", "Submitted", "You send the details and documents. CarbonTrace checks them."],
-  ["approved_for_verification", "Cleared for verification", "The project goes public and is ready for an outside verifier."],
-  ["verifier_assigned", "Verifier assigned", "A verifier takes it on."],
-  ["under_audit", "Under audit", "The verifier checks the evidence."],
-  ["vr_vs_submitted", "Verification report in", "The report is filed with the project."],
-  ["approved", "Approved", "Credits can be issued to the project."],
+  ["draft", "Draft", "Start saving your basic project details."],
+  ["submitted", "Submit", "Project submitted for onboarding intake."],
+  ["document_pending", "Document Pending", "Upload required project documents and multiple video files."],
+  ["payment_pending", "Payment Pending", "Submit onboarding fee payment details or receipt proof."],
+  ["processing", "Processing", "CarbonTrace reviews details, documents, videos, and payment."],
+  ["approved", "Approved", "Project approved after review and verification."],
+  ["active", "Active", "Live project ready for carbon credit creation and retirement."],
+  ["inactive", "Inactive", "Paused or deactivated project."],
 ];
-// Status, not approvalStep: a reviewer can set the status directly, which leaves approvalStep behind.
-export const stepOf = (p) => STEPS.findIndex(([k]) => k === p.status) + 1 || 1;
-export const isRejected = (p) => p.status === "rejected";
-// Once a project is cleared, what was reviewed shouldn't change under the reviewer.
-export const canEdit = (p) => isRejected(p) || stepOf(p) === 1;
-export const idOf = (p) => p._id || p.id; // the public list sends `id`, everything else `_id`
-export const webUrl = (url) => (/^https?:\/\//.test(url || "") ? url : ""); // local-disk uploads have no address a browser can open
-export const DOC_TYPES = ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg", VIDEO_TYPES = ".mp4,.mov,.wmv,.avi,.flv";
-export const PHOTO = "Site photo", PHOTO_TYPES = ".png,.jpg,.jpeg"; // photos are stored as documents of this type
-export const FIRST_YEAR = 2014; // the backend won't clear a project that starts earlier
-export const statusLabel = (s) =>
-  STEPS.find(([k]) => k === s)?.[1] || (s || "Submitted").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+export const normalizeStages = (apiStages) => {
+  if (!Array.isArray(apiStages) || apiStages.length === 0) {
+    return STEPS.map(([key, name, description], i) => ({ key, name, description, order: (i + 1) * 10 }));
+  }
+  return apiStages.map((s) => ({
+    key: s.key,
+    name: s.name || s.key,
+    description: s.description || "",
+    order: s.order || 0,
+    color: s.color || "",
+    requirements: s.requirements || {},
+    allowedRoles: s.allowedRoles || [],
+  }));
+};
 
-export const years = (p) => [p.fromYear, p.toYear].filter(Boolean).join(" to ");
-export const DOC_MB = 10, VIDEO_MB = 100, MAX_DOCS = 20; // the module's default limits
-export const tooBig = (file, mb) => file.size > mb * 1024 * 1024 && `${file.name} is over the ${mb} MB limit.`;
+export const stageKeyOf = (p) => String(p?.currentStage || p?.status || "draft").toLowerCase();
+
+export const stepOf = (p, stages) => {
+  const list = Array.isArray(stages) && stages.length ? stages : normalizeStages();
+  const key = stageKeyOf(p);
+  const idx = list.findIndex((s) => s.key === key);
+  return idx >= 0 ? idx + 1 : 1;
+};
+
+export const isRejected = (p) => p?.status === "rejected" || stageKeyOf(p) === "rejected";
+export const isInactive = (p) => stageKeyOf(p) === "inactive";
+
+const EDITABLE_STAGES = new Set(["draft", "submitted", "document_pending", "payment_pending", "rejected"]);
+export const canEdit = (p) => EDITABLE_STAGES.has(stageKeyOf(p));
+
+export const idOf = (p) => p?._id || p?.id;
+export const webUrl = (url) => (/^https?:\/\//.test(url || "") ? url : "");
+export const videosOf = (p) => {
+  if (Array.isArray(p?.videos) && p.videos.length > 0) return p.videos;
+  if (p?.video?.url) return [{ _id: "", title: p.video.originalName || "Site video", ...p.video }];
+  return [];
+};
+
+export const DOC_TYPES = ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg";
+export const PHOTO = "Site photo", PHOTO_TYPES = ".png,.jpg,.jpeg";
+export const VIDEO_TYPES = ".mp4,.mov,.wmv,.avi,.flv,video/*";
+export const FIRST_YEAR = 2014;
+
+export const statusLabel = (s, stages) => {
+  const key = String(s || "draft").toLowerCase();
+  const match = Array.isArray(stages) ? stages.find((st) => st.key === key) : null;
+  if (match?.name) return match.name;
+  const fallback = STEPS.find(([k]) => k === key)?.[1];
+  return fallback || key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+};
+
+export const years = (p) => [p?.fromYear, p?.toYear].filter(Boolean).join(" to ");
+export const DOC_MB = 10, VIDEO_MB = 100, MAX_DOCS = 20, MAX_VIDEOS = 10;
+export const tooBig = (file, mb) => file && file.size > mb * 1024 * 1024 && `${file.name} is over the ${mb} MB limit.`;
