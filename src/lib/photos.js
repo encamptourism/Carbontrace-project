@@ -1,6 +1,6 @@
 import { landOf } from "@/lib/projects";
 
-// Open-licence photos in public/photos. Every one must keep its credit: /photos lists them. `at` is the part to keep in view when cropped.
+// Open-licence photos, each in public/photos as <name>-800.webp and <name>-1920.webp. Every one must keep its credit: /photos lists them. `at` is the part to keep in view when cropped.
 export const PHOTOS = {
   khasi: { place: "East Khasi Hills, Meghalaya", by: "Sai Avinash", licence: "CC BY-SA 4.0", licenceUrl: "https://creativecommons.org/licenses/by-sa/4.0/", page: "https://commons.wikimedia.org/w/index.php?curid=49626304" },
   bridge: { place: "Living root bridge, Meghalaya", by: "Vinayak Hegde", licence: "CC BY 2.0", licenceUrl: "https://creativecommons.org/licenses/by/2.0/", page: "https://commons.wikimedia.org/w/index.php?curid=18808200" },

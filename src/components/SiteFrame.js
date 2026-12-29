@@ -5,7 +5,7 @@ import { useState } from "react";
 import { logout, useUser } from "@/lib/api";
 import Photo from "@/components/Photo";
 
-const Logo = (props) => <Link href="/" className="logo"><Image src="/brand/logo-white.png" alt="CarbonTrace" width={143} height={38} {...props} /></Link>;
+const Logo = (props) => <Link href="/" className="logo"><Image src="/brand/logo-white.png" alt="CarbonTrace" width={143} height={38} unoptimized {...props} /></Link>;
 
 function Account() {
   const { user, setUser } = useUser();
